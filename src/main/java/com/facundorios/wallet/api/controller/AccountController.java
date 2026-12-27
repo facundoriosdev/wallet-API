@@ -1,13 +1,14 @@
 package com.facundorios.wallet.api.controller;
 
 import com.facundorios.wallet.api.controller.dto.TransferRequest;
+import com.facundorios.wallet.api.controller.dto.TransferResponse;
 import com.facundorios.wallet.api.domain.Account;
 import com.facundorios.wallet.api.service.AccountService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/accounts")
@@ -19,13 +20,20 @@ public class AccountController {
         this.accountService = accountService;
     }
     @PostMapping("/transfer")
-    public ResponseEntity<String> TransferMoney(@RequestBody TransferRequest request) {
-        accountService.executeTransfer(
+    public ResponseEntity<TransferResponse> TransferMoney(@RequestHeader("Idempotency-Key")UUID idempotencyKey,
+            @RequestBody TransferRequest request
+            ){
+        UUID transactionId = accountService.executeTransfer(
                 request.sourceAccountId(),
                 request.destinationAccountId(),
-                request.amount()
+                request.amount(),
+                idempotencyKey
+
         );
 
-    return ResponseEntity.ok(("Transfer successful $" + request.amount()));
+        return ResponseEntity.ok( new TransferResponse(
+                transactionId,
+                request.amount(),
+                "COMPLETED"));
     }
 }

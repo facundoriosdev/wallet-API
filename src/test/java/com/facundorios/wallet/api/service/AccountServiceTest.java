@@ -55,7 +55,7 @@ public void testExecuteTransfer_Success() {
     when(accountRepository.findById(sourceId)).thenReturn(Optional.of(source));
     when(accountRepository.findById(destinationId)).thenReturn(Optional.of(destination));
 
-    accountService.executeTransfer(sourceId, destinationId, amount);
+    accountService.executeTransfer(sourceId, destinationId, amount,UUID.randomUUID());
 
     assertEquals(new BigDecimal("0.00"), source.getBalance());
     assertEquals(new BigDecimal("300.00"), destination.getBalance());
@@ -70,7 +70,7 @@ public void testExecuteTransfer_Success() {
 
     IllegalArgumentException exception=
             assertThrows(IllegalArgumentException.class, () -> {
-                accountService.executeTransfer(sourceId, destinationId, amount);
+                accountService.executeTransfer(sourceId, destinationId, amount,UUID.randomUUID());
             });
     assertEquals("Insufficient funds", exception.getMessage());
 
@@ -85,7 +85,7 @@ public void testExecuteTransfer_Success() {
         when(accountRepository.findById(destinationId)).thenReturn(Optional.of(destination));
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            accountService.executeTransfer(sourceId, destinationId, transferAmount);
+            accountService.executeTransfer(sourceId, destinationId, transferAmount,UUID.randomUUID());
         });
 
         assertEquals("Destination account does not have a valid alias", exception.getMessage());
@@ -101,7 +101,7 @@ public void testExecuteTransfer_Success() {
 
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            accountService.executeTransfer(sourceId, destinationId, transferAmount);
+            accountService.executeTransfer(sourceId, destinationId, transferAmount,UUID.randomUUID());
         });
 
         assertEquals("Source account not found", exception.getMessage());
@@ -109,5 +109,52 @@ public void testExecuteTransfer_Success() {
 
         verify(accountRepository, never()).findById(destinationId);
         verify(accountRepository, never()).save(any(Account.class));
+    }
+    @Test
+    void executeTransfer_whenIdempotencyKeyAlreadyExists_returnsExistingTransactionWithoutTouchingBalances() {
+        UUID sourceId = UUID.randomUUID();
+        UUID destId = UUID.randomUUID();
+        UUID idempotencyKey = UUID.randomUUID();
+        BigDecimal amount = new BigDecimal("100.00");
+
+        Transaction existingTx = new Transaction(
+                sourceId, destId, amount, "TRANSFER", "COMPLETED", idempotencyKey
+        );
+
+        when(transactionRepository.findByIdempotencyKey(idempotencyKey))
+                .thenReturn(Optional.of(existingTx));
+
+        UUID resultId = accountService.executeTransfer(sourceId, destId, amount, idempotencyKey);
+
+        assertEquals(existingTx.getId(), resultId);
+        verifyNoInteractions(accountRepository);
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    void executeTransfer_whenIdempotencyKeyIsNull_throwsIllegalArgumentException() {
+        UUID sourceId = UUID.randomUUID();
+        UUID destId = UUID.randomUUID();
+        BigDecimal amount = new BigDecimal("50.00");
+
+        assertThrows(IllegalArgumentException.class, () ->
+                accountService.executeTransfer(sourceId, destId, amount, null)
+        );
+
+        verifyNoInteractions(accountRepository, transactionRepository);
+    }
+
+    @Test
+    void executeTransfer_whenAmountHasMoreThanFourDecimals_throwsIllegalArgumentException() {
+        UUID sourceId = UUID.randomUUID();
+        UUID destId = UUID.randomUUID();
+        UUID idempotencyKey = UUID.randomUUID();
+        BigDecimal invalidAmount = new BigDecimal("10.12345");
+
+        assertThrows(IllegalArgumentException.class, () ->
+                accountService.executeTransfer(sourceId, destId, invalidAmount, idempotencyKey)
+        );
+
+        verifyNoInteractions(accountRepository, transactionRepository);
     }
 }

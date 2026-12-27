@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -17,46 +18,63 @@ public class AccountService {
 
     public AccountService(AccountRepository accountRepository, TransactionRepository transactionRepository) {
         this.accountRepository = accountRepository;
-        this.transactionRepository= transactionRepository;
+        this.transactionRepository = transactionRepository;
     }
 
     @Transactional
-    public void executeTransfer(UUID sourceAccountId, UUID destinationAccountId, BigDecimal amount) {
-        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Transfer amount must be greater than zero");
+    public UUID executeTransfer(UUID sourceAccountId,
+                                UUID destinationAccountId,
+                                BigDecimal amount,
+                                UUID idempotencyKey) {
+        if (sourceAccountId == null || destinationAccountId == null || amount == null || idempotencyKey == null) {
+            throw new IllegalArgumentException("Source account, destination account, amount, and idempotency key are required");
+        }
+        if (amount.compareTo(BigDecimal.ZERO) <= 0 || amount.scale() > 4) {
+            throw new IllegalArgumentException("Transfer amount must be greater than zero with at most 4 decimal places");
         }
         if (sourceAccountId.equals(destinationAccountId)) {
             throw new IllegalArgumentException("Transfer source account and destination account must not be the same");
         }
+
+        // 1. Chequeo de idempotencia: si ya se procesó esta clave, devolvemos esa misma transacción sin tocar saldos
+        Optional<Transaction> existingTransaction = transactionRepository.findByIdempotencyKey(idempotencyKey);
+        if (existingTransaction.isPresent()) {
+            return existingTransaction.get().getId();
+        }
+
+        // 2. Lógica de transferencia normal
         Account sourceAccount = accountRepository.findById(sourceAccountId)
                 .orElseThrow(() -> new IllegalArgumentException("Source account not found"));
         Account destinationAccount = accountRepository.findById(destinationAccountId)
                 .orElseThrow(() -> new IllegalArgumentException("Destination account not found"));
 
-    if(!sourceAccount.getCurrency().equals(destinationAccount.getCurrency())) {
-        throw new IllegalArgumentException("Source and destination accounts must have the same currency");
-    }
-    if (sourceAccount.getBalance().compareTo(amount) < 0) {
-        throw new IllegalArgumentException("Insufficient funds"); //jaja sos pobre lero lero
-    }
-    String destAlias = destinationAccount.getAliasCvu();
-    if (destAlias==null || destAlias.isEmpty()) {
-        throw new IllegalArgumentException("Destination account does not have a valid alias");
-    }
-    sourceAccount.setBalance(sourceAccount.getBalance().subtract(amount));
-    destinationAccount.setBalance(destinationAccount.getBalance().add(amount));
+        if (!sourceAccount.getCurrency().equals(destinationAccount.getCurrency())) {
+            throw new IllegalArgumentException("Source and destination accounts must have the same currency");
+        }
+        if (sourceAccount.getBalance().compareTo(amount) < 0) {
+            throw new IllegalArgumentException("Insufficient funds");
+        }
+        String destAlias = destinationAccount.getAliasCvu();
+        if (destAlias == null || destAlias.isBlank()) {
+            throw new IllegalArgumentException("Destination account does not have a valid alias");
+        }
 
-    Transaction transaction = new Transaction(
-            sourceAccountId,
-            destinationAccountId,
-            amount,
-            "TRANSFER",
-            "COMPLETED"
-    );
-    //guarda los cambios en la base de datos
-    accountRepository.save(sourceAccount);
-    accountRepository.save(destinationAccount);
-    transactionRepository.save(transaction);
+        sourceAccount.setBalance(sourceAccount.getBalance().subtract(amount));
+        destinationAccount.setBalance(destinationAccount.getBalance().add(amount));
 
-}
+        Transaction transaction = new Transaction(
+                sourceAccountId,
+                destinationAccountId,
+                amount,
+                "TRANSFER",
+                "COMPLETED",
+                idempotencyKey
+        );
+
+        accountRepository.save(sourceAccount);
+        accountRepository.save(destinationAccount);
+        transactionRepository.save(transaction);
+
+        return transaction.getId();
+    }
 }
