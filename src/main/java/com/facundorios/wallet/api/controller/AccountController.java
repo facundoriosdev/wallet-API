@@ -4,6 +4,7 @@ import com.facundorios.wallet.api.controller.dto.TransferRequest;
 import com.facundorios.wallet.api.controller.dto.TransferResponse;
 import com.facundorios.wallet.api.domain.Account;
 import com.facundorios.wallet.api.service.AccountService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,7 +22,7 @@ public class AccountController {
     }
     @PostMapping("/transfer")
     public ResponseEntity<TransferResponse> TransferMoney(@RequestHeader("Idempotency-Key")UUID idempotencyKey,
-            @RequestBody TransferRequest request
+            @RequestBody @Valid TransferRequest request
             ){
         UUID transactionId = accountService.executeTransfer(
                 request.sourceAccountId(),

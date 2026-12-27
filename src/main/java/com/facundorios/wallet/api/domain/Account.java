@@ -1,9 +1,6 @@
 package com.facundorios.wallet.api.domain;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotNull;
-
-import javax.naming.Name;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -49,7 +46,6 @@ public class Account {
         this.aliasCvu = aliasCvu;
         this.currency = currency;
         this.balance = BigDecimal.ZERO;
-        this.version = 0L; // Inicializamos la versión del bloqueo optimista
     }
 
     public void setAliasCvu(String aliasCvu) {
