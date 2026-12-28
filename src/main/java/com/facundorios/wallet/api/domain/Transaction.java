@@ -1,6 +1,7 @@
 package com.facundorios.wallet.api.domain;
 
 import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -55,12 +56,36 @@ public class Transaction {
     }
 
 
-public UUID getId() {
-    return id;
-}
+    public UUID getId() {
+        return id;
+    }
 
-public UUID getIdempotencyKey() {
-    return idempotencyKey;
+    public UUID getIdempotencyKey() {
+        return idempotencyKey;
 
-}
+    }
+
+    public UUID getSourceAccountId() {
+        return sourceAccountId;
+    }
+
+    public UUID getDestinationAccountId() {
+        return destinationAccountId;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
 }

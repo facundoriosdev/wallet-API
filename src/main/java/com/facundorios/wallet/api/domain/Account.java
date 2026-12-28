@@ -55,4 +55,15 @@ public class Account {
     public String getAliasCvu() {
         return aliasCvu;
     }
+
+    public UUID getId() {return id;}
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public UUID getUserId() {
+        return userId;
+    }
 }
+

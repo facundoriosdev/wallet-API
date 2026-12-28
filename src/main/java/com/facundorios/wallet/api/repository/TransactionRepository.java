@@ -10,6 +10,6 @@ import java.util.List;
 @SuppressWarnings("NullableProblems")
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, UUID> {
-    List<Transaction> findBySourceAccountIdOrDestinationAccountId(UUID sourceId, UUID destinationId);
+    List<Transaction> findBySourceAccountIdOrDestinationAccountIdOrderByCreatedAtDesc(UUID sourceId, UUID destinationId);
     Optional<Transaction> findByIdempotencyKey(UUID idempotencyKey);
 }

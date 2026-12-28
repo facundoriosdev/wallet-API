@@ -1,5 +1,7 @@
 package com.facundorios.wallet.api.service;
 
+import com.facundorios.wallet.api.controller.dto.AccountResponse;
+import com.facundorios.wallet.api.controller.dto.TransactionResponse;
 import com.facundorios.wallet.api.domain.Account;
 import com.facundorios.wallet.api.domain.Transaction;
 import com.facundorios.wallet.api.repository.AccountRepository;
@@ -8,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -76,5 +79,38 @@ public class AccountService {
         transactionRepository.save(transaction);
 
         return transaction.getId();
+    }
+    @Transactional(readOnly = true)
+    public AccountResponse getAccount(UUID accountId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+
+        return new AccountResponse(
+                account.getId(),
+                account.getUserId(),
+                account.getAliasCvu(),
+                account.getCurrency(),
+                account.getBalance()
+        );
+    }
+    @Transactional(readOnly = true)
+    public List<TransactionResponse> getAccountTransactions(UUID accountId) {
+        if (!accountRepository.existsById(accountId)) {
+            throw new IllegalArgumentException("Account not found");
+        }
+
+        return transactionRepository
+                .findBySourceAccountIdOrDestinationAccountIdOrderByCreatedAtDesc(accountId, accountId)
+                .stream()
+                .map(tx -> new TransactionResponse(
+                        tx.getId(),
+                        tx.getSourceAccountId(),
+                        tx.getDestinationAccountId(),
+                        tx.getAmount(),
+                        tx.getType(),
+                        tx.getStatus(),
+                        tx.getCreatedAt()
+                ))
+                .toList();
     }
 }
